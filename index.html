@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>도서관 삼행시 공모전 (Firebase 연동)</title>
+    <style>
+        :root {
+            --primary-color: #2c5e43;
+            --primary-hover: #1b3d2b;
+            --bg-color: #f7f6f3;
+            --card-bg: #ffffff;
+            --text-color: #2d3748;
+            --border-color: #cbd5e0;
+            --accent-color: #3182ce;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans KR", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 40px 20px;
+        }
+        .wrapper {
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        .container {
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e2e8f0;
+            padding: 40px;
+            box-sizing: border-box;
+            position: relative;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 35px;
+            border-bottom: 2px dashed #e2e8f0;
+            padding-bottom: 25px;
+        }
+        .header h1 {
+            font-size: 26px;
+            color: var(--primary-color);
+            margin: 0 0 10px 0;
+            font-weight: bold;
+        }
+        .header p {
+            font-size: 14px;
+            color: #718096;
+            margin: 0;
+        }
+        /* Grid layout */
+        .form-row {
+            margin-bottom: 22px;
+        }
+        .form-col {
+            float: left;
+            width: 48%;
+            box-sizing: border-box;
+        }
+        .form-col.right {
+            float: right;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #4a5568;
+        }
+        .input-text {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 15px;
+            transition: all 0.25s ease;
+            box-sizing: border-box;
+        }
+        .input-text:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(44, 94, 67, 0.15);
+        }
+        /* Acrostic rows */
+        .acrostic-row { margin-bottom: 20px; }
+        .acrostic-letter-container { float: left; width: 50px; }
+        .acrostic-letter {
+            width: 44px; height: 44px;
+            background-color: var(--primary-color); color: white;
+            font-size: 18px; font-weight: bold; display: block;
+            text-align: center; line-height: 44px; border-radius: 50%;
+            box-shadow: 0 4px 6px rgba(44, 94, 67, 0.2);
+        }
+        .acrostic-input-container { margin-left: 65px; }
+        .clear { clear: both; }
+        /* Buttons */
+        .btn {
+            width: 100%; padding: 14px;
+            background-color: var(--primary-color); color: white;
+            border: none; border-radius: 8px; font-size: 16px;
+            font-weight: 600; cursor: pointer; transition: 0.2s ease;
+        }
+        .btn:hover { background-color: var(--primary-hover); }
+        .btn:disabled { background-color: #a0aec0; cursor: not-allowed; }
+        
+        .footer { text-align: center; margin-top: 30px; font-size: 13px; }
+        .admin-link { color: #a0aec0; cursor: pointer; transition: color 0.2s; }
+        .admin-link:hover { color: var(--primary-color); text-decoration: underline; }
+        /* Modal & Admin styles omitted for brevity but keeping essential CSS */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 1000;
+        }
+        .modal-content {
+            background: white; padding: 30px; border-radius: 12px;
+            width: 90%; max-width: 380px; margin: 15% auto;
+            text-align: center; box-sizing: border-box;
+        }
+        .modal-content h3 { color: var(--primary-color); margin-top: 0; margin-bottom: 15px; }
+        .modal-buttons { margin-top: 20px; }
+        .btn-modal { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; margin: 0 5px; }
+        .btn-modal-confirm { background-color: var(--primary-color); color: white; }
+        .btn-modal-cancel { background-color: #edf2f7; color: #4a5568; }
+        
+        .admin-section { display: none; }
+        .admin-header { border-bottom: 2px solid var(--primary-color); padding-bottom: 15px; margin-bottom: 20px; }
+        .admin-header h2 { margin: 0; color: var(--primary-color); display: inline-block; font-size: 22px; }
+        .admin-summary { float: right; font-size: 14px; color: #4a5568; line-height: 28px; }
+        
+        .table-container { max-height: 400px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 20px; }
+        .admin-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+        .admin-table th, .admin-table td { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+        .admin-table th { background-color: #f7fafc; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #edf2f7; }
+        
+        .admin-btn-group { margin-top: 25px; }
+        .btn-admin { display: inline-block; padding: 11px 18px; border-radius: 6px; font-weight: 600; font-size: 14px; cursor: pointer; border: none; margin-right: 8px; margin-bottom: 8px; }
+        .btn-admin-sheets { background-color: #107c41; color: white; }
+        .btn-admin-copy { background-color: #3182ce; color: white; }
+        .btn-admin-clear { background-color: #e53e3e; color: white; }
+        .btn-admin-close { background-color: #718096; color: white; float: right; margin-right: 0; }
+        
+        .toast {
+            display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background: #2d3748; color: white; padding: 12px 24px; border-radius: 30px;
+            font-size: 14px; z-index: 2000; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Loading Overlay */
+        .loading-overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); border-radius: 16px; z-index: 50; text-align: center; }
+        .loading-text { position: relative; top: 45%; font-weight: bold; color: var(--primary-color); }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <div class="container" id="submission-section">
+            <div class="loading-overlay" id="loading-overlay">
+                <div class="loading-text">서버와 통신 중입니다...</div>
+            </div>
+            
+            <div class="header">
+                <h1> 도서관 삼행시 공모전</h1>
+                <p>도서관으로 삼행시를 지주세요!</p>
+            </div>
+            
+            <form id="acrosticForm">
+                <div class="form-row">
+                    <div class="form-col">
+                        <div class="form-group">
+                            <label for="student-id">학번</label>
+                            <input type="text" id="student-id" class="input-text" placeholder="학번 입력" required>
+                        </div>
+                    </div>
+                    <div class="form-col right">
+                        <div class="form-group">
+                            <label for="participant-name">이름</label>
+                            <input type="text" id="participant-name" class="input-text" placeholder="이름 입력" required>
+                        </div>
+                    </div>
+                    <div class="clear"></div>
+                </div>
+                
+                <div class="form-group" style="margin-top: 10px;">
+                    <label style="margin-bottom: 15px;">삼행시 입력</label>
+                    <div class="acrostic-row">
+                        <div class="acrostic-letter-container"><span class="acrostic-letter">도</span></div>
+                        <div class="acrostic-input-container"><input type="text" id="input-do" class="input-text" required></div>
+                        <div class="clear"></div>
+                    </div>
+                    <div class="acrostic-row">
+                        <div class="acrostic-letter-container"><span class="acrostic-letter">서</span></div>
+                        <div class="acrostic-input-container"><input type="text" id="input-seo" class="input-text" required></div>
+                        <div class="clear"></div>
+                    </div>
+                    <div class="acrostic-row">
+                        <div class="acrostic-letter-container"><span class="acrostic-letter">관</span></div>
+                        <div class="acrostic-input-container"><input type="text" id="input-gwan" class="input-text" required></div>
+                        <div class="clear"></div>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn" id="submit-btn" style="margin-top: 15px;">서버로 제출하기</button>
+            </form>
+            
+            <div class="footer">
+                <span class="admin-link" id="btn-open-modal"> 관리자 모드</span>
+            </div>
+        </div>
+
+        <div class="container admin-section" id="admin-section">
+            <div class="loading-overlay" id="admin-loading">
+                <div class="loading-text">데이터를 불러오는 중입니다...</div>
+            </div>
+
+            <div class="admin-header">
+                <h2>⚙️ 관리자 대시보드 (서버 연동)</h2>
+                <span class="admin-summary" id="submission-count">접수된 작품: 0건</span>
+                <div class="clear"></div>
+            </div>
+            
+            <div class="table-container">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 45px;">번호</th>
+                            <th style="width: 85px;">학번</th>
+                            <th style="width: 75px;">이름</th>
+                            <th>도</th>
+                            <th>서</th>
+                            <th>관</th>
+                            <th style="width: 140px;">제출 시간</th>
+                        </tr>
+                    </thead>
+                    <tbody id="submissions-list">
+                        </tbody>
+                </table>
+            </div>
+            
+            <div class="admin-btn-group">
+                <button class="btn-admin btn-admin-sheets" id="btn-export-csv">📥 구글 시트용 CSV 다운로드</button>
+                <button class="btn-admin btn-admin-copy" id="btn-copy-tsv">📋 구글 시트 바로 붙여넣기 복사</button>
+                <button class="btn-admin btn-admin-clear" id="btn-clear-all">🗑️ 전체 초기화</button>
+                <button class="btn-admin btn-admin-close" id="btn-close-admin">❌ 닫기</button>
+                <div class="clear"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="adminModal">
+        <div class="modal-content">
+            <h3>관리자 인증</h3>
+            <p style="font-size: 13px; color: #718096; margin-bottom: 20px;">코드를 입력하면 접수 내역을 볼 수 있습니다.</p>
+            <input type="password" id="admin-password" class="input-text" placeholder="관리자 코드 입력" style="text-align: center;">
+            <div class="modal-buttons">
+                <button class="btn-modal btn-modal-confirm" id="btn-verify-admin">확인</button>
+                <button class="btn-modal btn-modal-cancel" id="btn-close-modal">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
+        import { getFirestore, collection, addDoc, getDocs, query, orderBy, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // 사용자님의 Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDxzK1kIY793PzMXeEmvBNVvbiMAw1XD_I",
+            authDomain: "library-a7535.firebaseapp.com",
+            projectId: "library-a7535",
+            storageBucket: "library-a7535.firebasestorage.app",
+            messagingSenderId: "911992640836",
+            appId: "1:911992640836:web:ee6dff55e3e2bfbe20b311",
+            measurementId: "G-R112MQRKCK"
+        };
+
+        // Initialize Firebase & Firestore
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        const db = getFirestore(app);
+
+        // Global variables for admin
+        let currentFetchedData = [];
+
+        // UI Helpers
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.innerText = message;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 3000);
+        }
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
+        }
+
+        // ==========================================
+        // 1. Submit Data to Firebase
+        // ==========================================
+        document.getElementById('acrosticForm').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            
+            const btn = document.getElementById('submit-btn');
+            const overlay = document.getElementById('loading-overlay');
+            
+            const studentId = document.getElementById('student-id').value.trim();
+            const name = document.getElementById('participant-name').value.trim();
+            const doVal = document.getElementById('input-do').value.trim();
+            const seoVal = document.getElementById('input-seo').value.trim();
+            const gwanVal = document.getElementById('input-gwan').value.trim();
+
+            if (!studentId || !name || !doVal || !seoVal || !gwanVal) return;
+
+            // 로딩 UI 표시
+            btn.disabled = true;
+            overlay.style.display = 'block';
+
+            try {
+                // Firestore 'submissions' 컬렉션에 데이터 추가
+                await addDoc(collection(db, "submissions"), {
+                    studentId: studentId,
+                    name: name,
+                    do: doVal,
+                    seo: seoVal,
+                    gwan: gwanVal,
+                    timestamp: new Date().toLocaleString('ko-KR'),
+                    createdAt: Date.now() // 정렬을 위한 타임스탬프
+                });
+                
+                document.getElementById('acrosticForm').reset();
+                showToast('✅ 서버에 성공적으로 접수되었습니다!');
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                showToast('❌ 오류: 서버에 연결할 수 없거나 권한이 없습니다.');
+            } finally {
+                btn.disabled = false;
+                overlay.style.display = 'none';
+            }
+        });
+
+        // ==========================================
+        // 2. Admin Login & Modal Logic
+        // ==========================================
+        document.getElementById('btn-open-modal').addEventListener('click', () => {
+            document.getElementById('adminModal').style.display = 'block';
+            document.getElementById('admin-password').value = '';
+            document.getElementById('admin-password').focus();
+        });
+
+        document.getElementById('btn-close-modal').addEventListener('click', () => {
+            document.getElementById('adminModal').style.display = 'none';
+        });
+
+        const verifyAdmin = () => {
+            if (document.getElementById('admin-password').value === '0913') {
+                document.getElementById('adminModal').style.display = 'none';
+                document.getElementById('submission-section').style.display = 'none';
+                document.getElementById('admin-section').style.display = 'block';
+                fetchAndRenderTable();
+            } else {
+                alert('비밀번호가 올바르지 않습니다.');
+            }
+        };
+
+        document.getElementById('btn-verify-admin').addEventListener('click', verifyAdmin);
+        document.getElementById('admin-password').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') verifyAdmin();
+        });
+
+        document.getElementById('btn-close-admin').addEventListener('click', () => {
+            document.getElementById('admin-section').style.display = 'none';
+            document.getElementById('submission-section').style.display = 'block';
+        });
+
+        // ==========================================
+        // 3. Fetch Data from Firebase and Render
+        // ==========================================
+        async function fetchAndRenderTable() {
+            const tbody = document.getElementById('submissions-list');
+            const countSpan = document.getElementById('submission-count');
+            const overlay = document.getElementById('admin-loading');
+            
+            overlay.style.display = 'block';
+            tbody.innerHTML = '';
+            currentFetchedData = [];
+
+            try {
+                // 시간순(createdAt)으로 오름차순 정렬하여 데이터 가져오기
+                const q = query(collection(db, "submissions"), orderBy("createdAt", "asc"));
+                const querySnapshot = await getDocs(q);
+                
+                querySnapshot.forEach((docSnap) => {
+                    currentFetchedData.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                countSpan.innerText = `접수된 작품: ${currentFetchedData.length}건`;
+
+                if (currentFetchedData.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #a0aec0; padding: 30px 0;">아직 접수된 삼행시가 없습니다.</td></tr>`;
+                } else {
+                    currentFetchedData.forEach((sub, idx) => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td>${idx + 1}</td>
+                            <td style="color: #4a5568; font-weight: 500;">${escapeHTML(sub.studentId)}</td>
+                            <td style="font-weight: 600; color: var(--primary-color);">${escapeHTML(sub.name)}</td>
+                            <td>${escapeHTML(sub.do)}</td>
+                            <td>${escapeHTML(sub.seo)}</td>
+                            <td>${escapeHTML(sub.gwan)}</td>
+                            <td style="color: #718096; font-size: 11px;">${sub.timestamp}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
+            } catch (error) {
+                console.error("Error fetching data: ", error);
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: red; padding: 30px 0;">데이터를 불러오는 중 오류가 발생했습니다.<br>(Firebase 콘솔에서 Firestore 규칙을 확인해주세요)</td></tr>`;
+            } finally {
+                overlay.style.display = 'none';
+            }
+        }
+
+        // ==========================================
+        // 4. Export & Copy Features (Uses Fetched Data)
+        // ==========================================
+        document.getElementById('btn-export-csv').addEventListener('click', () => {
+            if (currentFetchedData.length === 0) { showToast('내보낼 데이터가 없습니다.'); return; }
+            let csvContent = "\uFEFF번호,학번,이름,도,서,관,제출 시간\n";
+            currentFetchedData.forEach((sub, idx) => {
+                const row = [
+                    idx + 1,
+                    `"${sub.studentId.replace(/"/g, '""')}"`,
+                    `"${sub.name.replace(/"/g, '""')}"`,
+                    `"${sub.do.replace(/"/g, '""')}"`,
+                    `"${sub.seo.replace(/"/g, '""')}"`,
+                    `"${sub.gwan.replace(/"/g, '""')}"`,
+                    `"${sub.timestamp}"`
+                ].join(",");
+                csvContent += row + "\n";
+            });
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "도서관_삼행시_공모전_제출현황(서버).csv";
+            link.click();
+            showToast('📥 구글 시트/엑셀 호환 CSV 파일이 다운로드되었습니다.');
+        });
+
+        document.getElementById('btn-copy-tsv').addEventListener('click', () => {
+            if (currentFetchedData.length === 0) { showToast('복사할 데이터가 없습니다.'); return; }
+            let tsvContent = "번호\t학번\t이름\t도\t서\t관\t제출 시간\n";
+            currentFetchedData.forEach((sub, idx) => {
+                tsvContent += `${idx + 1}\t${sub.studentId}\t${sub.name}\t${sub.do}\t${sub.seo}\t${sub.gwan}\t${sub.timestamp}\n`;
+            });
+            navigator.clipboard.writeText(tsvContent).then(() => {
+                showToast('📋 복사 완료! 구글 시트 빈 칸에 바로 붙여넣기(Ctrl+V) 하세요!');
+            }).catch(() => showToast('❌ 복사 실패.'));
+        });
+
+        // ==========================================
+        // 5. Delete All Data from Firebase
+        // ==========================================
+        document.getElementById('btn-clear-all').addEventListener('click', async () => {
+            if (currentFetchedData.length === 0) return;
+            if (confirm('🚨 실제 서버(Firebase)의 모든 제출 내역이 영구적으로 삭제됩니다. 복구할 수 없습니다! 정말 삭제하시겠습니까?')) {
+                const overlay = document.getElementById('admin-loading');
+                overlay.style.display = 'block';
+                try {
+                    // Fetch current collection again to be safe and delete document by document
+                    const q = query(collection(db, "submissions"));
+                    const querySnapshot = await getDocs(q);
+                    const deletePromises = [];
+                    querySnapshot.forEach((documentSnap) => {
+                        deletePromises.push(deleteDoc(doc(db, "submissions", documentSnap.id)));
+                    });
+                    
+                    await Promise.all(deletePromises);
+                    showToast('🗑️ 서버의 모든 접수 내역이 삭제되었습니다.');
+                    fetchAndRenderTable(); // Refresh UI
+                } catch (error) {
+                    console.error("Error deleting documents: ", error);
+                    showToast('❌ 삭제 중 오류가 발생했습니다.');
+                    overlay.style.display = 'none';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
